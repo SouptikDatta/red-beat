@@ -1,0 +1,209 @@
+/**
+ * Builds every RED BEAT brand asset from one vector source of truth.
+ *
+ *   npm run brand
+ *
+ * Outputs:
+ *   src/components/brand/logo-geometry.ts  (paths used by the <Logo/> component)
+ *   public/favicon.svg, favicon.ico, apple-touch-icon.png, icon-192.png, icon-512.png,
+ *   icon-maskable-512.png, og-image.jpg, brand/logo-*.{svg,png}
+ */
+import { existsSync } from 'node:fs';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import opentype from 'opentype.js';
+import pngToIco from 'png-to-ico';
+import sharp from 'sharp';
+
+const root = path.resolve(import.meta.dirname, '..');
+const out = (...p) => path.join(root, ...p);
+
+const RED = '#D7141A';
+const INK = '#111111';
+const PAPER = '#F5F4EF';
+const NIGHT = '#0A0A0A';
+
+/* ---------------------------------------------------------------- */
+/* Mark: a dumbbell whose bar is a heartbeat pulse (viewBox 120×60)  */
+/* ---------------------------------------------------------------- */
+const MARK_W = 120;
+const MARK_H = 60;
+const PLATES = [
+  { x: 3, y: 15, w: 10, h: 30, r: 3 },
+  { x: 15, y: 7, w: 12, h: 46, r: 3.5 },
+  { x: 93, y: 7, w: 12, h: 46, r: 3.5 },
+  { x: 107, y: 15, w: 10, h: 30, r: 3 },
+];
+const PULSE = 'M27 30H41L46 24.5L50.5 30H55L61.5 7.5L68.5 52.5L74 30H79L82 26.5L85 30H93';
+const PULSE_STROKE = 5.5;
+
+const roundedRect = ({ x, y, w, h, r }) =>
+  `M${x + r} ${y}H${x + w - r}Q${x + w} ${y} ${x + w} ${y + r}V${y + h - r}Q${x + w} ${y + h} ${x + w - r} ${y + h}H${x + r}Q${x} ${y + h} ${x} ${y + h - r}V${y + r}Q${x} ${y} ${x + r} ${y}Z`;
+const PLATES_PATH = PLATES.map(roundedRect).join('');
+
+const markSvg = ({ ink, accent, transform = '' }) =>
+  `<g${transform ? ` transform="${transform}"` : ''}><path d="${PULSE}" fill="none" stroke="${accent}" stroke-width="${PULSE_STROKE}" stroke-linecap="round" stroke-linejoin="round"/><path d="${PLATES_PATH}" fill="${ink}"/></g>`;
+
+/* ---------------------------------------------------------------- */
+/* Wordmark: "RED BEAT" in Anton, converted to outlines              */
+/* ---------------------------------------------------------------- */
+const fontBuf = await readFile(
+  out('node_modules/@fontsource/anton/files/anton-latin-400-normal.woff'),
+);
+const font = opentype.parse(
+  fontBuf.buffer.slice(fontBuf.byteOffset, fontBuf.byteOffset + fontBuf.byteLength),
+);
+const SIZE = 100;
+const em = SIZE / font.unitsPerEm;
+const capH = (font.tables.os2.sCapHeight || font.unitsPerEm * 0.72) * em;
+const TRACK = SIZE * 0.035;
+
+function textPath(text, x, baseline) {
+  let cursor = x;
+  const parts = [];
+  for (const ch of text) {
+    const glyph = font.charToGlyph(ch);
+    parts.push(glyph.getPath(cursor, baseline, SIZE).toPathData(2));
+    cursor += glyph.advanceWidth * em + TRACK;
+  }
+  return { d: parts.join(''), end: cursor - TRACK };
+}
+
+const markScale = (capH * 1.02) / MARK_H;
+const markW = MARK_W * markScale;
+const gap = capH * 0.26;
+const red = textPath('RED', markW + gap, capH);
+const beat = textPath('BEAT', red.end + SIZE * 0.2, capH);
+const WORD_W = Math.ceil(beat.end + 1);
+const WORD_H = Math.ceil(capH);
+
+const fullSvg = ({ ink, accent, bg }) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WORD_W} ${WORD_H}" width="${WORD_W * 4}" height="${WORD_H * 4}">${
+    bg ? `<rect width="100%" height="100%" fill="${bg}"/>` : ''
+  }${markSvg({ ink, accent, transform: `translate(0 ${(WORD_H - MARK_H * markScale) / 2}) scale(${markScale.toFixed(4)})` })}<path d="${red.d}" fill="${ink}"/><path d="${beat.d}" fill="${accent}"/></svg>`;
+
+/* ---------------------------------------------------------------- */
+/* App icon (square): dark tile, white plates, red pulse             */
+/* ---------------------------------------------------------------- */
+const iconSvg = ({ size = 512, pad = 0.14, radius = 0.22, maskable = false } = {}) => {
+  const inner = size * (1 - pad * 2);
+  const s = inner / MARK_W;
+  const tx = (size - MARK_W * s) / 2;
+  const ty = (size - MARK_H * s) / 2;
+  const rx = maskable ? 0 : size * radius;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}"><defs><radialGradient id="g" cx="50%" cy="100%" r="75%"><stop offset="0" stop-color="#3a0507"/><stop offset="1" stop-color="${NIGHT}"/></radialGradient></defs><rect width="${size}" height="${size}" rx="${rx}" fill="url(#g)"/>${markSvg({ ink: '#FFFFFF', accent: RED, transform: `translate(${tx.toFixed(2)} ${ty.toFixed(2)}) scale(${s.toFixed(4)})` })}</svg>`;
+};
+
+/* ---------------------------------------------------------------- */
+/* Write outputs                                                     */
+/* ---------------------------------------------------------------- */
+await mkdir(out('public/brand'), { recursive: true });
+await mkdir(out('src/components/brand'), { recursive: true });
+
+await writeFile(
+  out('src/components/brand/logo-geometry.ts'),
+  `// Generated by scripts/build-brand.mjs. Do not edit by hand.
+export const MARK = {
+  width: ${MARK_W},
+  height: ${MARK_H},
+  plates: '${PLATES_PATH}',
+  pulse: '${PULSE}',
+  pulseStroke: ${PULSE_STROKE},
+} as const;
+
+export const WORDMARK = {
+  width: ${WORD_W},
+  height: ${WORD_H},
+  markScale: ${markScale.toFixed(4)},
+  markOffsetY: ${((WORD_H - MARK_H * markScale) / 2).toFixed(2)},
+  red: '${red.d}',
+  beat: '${beat.d}',
+} as const;
+`,
+);
+
+const svgs = {
+  'brand/logo-full-light.svg': fullSvg({ ink: INK, accent: RED }),
+  'brand/logo-full-dark.svg': fullSvg({ ink: '#FFFFFF', accent: RED }),
+  'brand/logo-mark.svg': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${MARK_W} ${MARK_H}">${markSvg({ ink: INK, accent: RED })}</svg>`,
+  'favicon.svg': iconSvg({ size: 64, pad: 0.08, radius: 0.24 }),
+};
+for (const [file, svg] of Object.entries(svgs)) await writeFile(out('public', file), svg);
+
+const png = (svg, w, h = w) =>
+  sharp(Buffer.from(svg)).resize(w, h).png({ compressionLevel: 9 }).toBuffer();
+
+await writeFile(
+  out('public/brand/logo-full-light.png'),
+  await png(fullSvg({ ink: INK, accent: RED }), WORD_W * 4, WORD_H * 4),
+);
+await writeFile(
+  out('public/brand/logo-full-dark.png'),
+  await png(fullSvg({ ink: '#FFFFFF', accent: RED }), WORD_W * 4, WORD_H * 4),
+);
+await writeFile(out('public/icon-192.png'), await png(iconSvg({ size: 192 }), 192));
+await writeFile(out('public/icon-512.png'), await png(iconSvg({ size: 512 }), 512));
+await writeFile(
+  out('public/icon-maskable-512.png'),
+  await png(iconSvg({ size: 512, pad: 0.22, maskable: true }), 512),
+);
+await writeFile(
+  out('public/apple-touch-icon.png'),
+  await png(iconSvg({ size: 180, pad: 0.12, maskable: true }), 180),
+);
+
+const icoSizes = await Promise.all(
+  [16, 32, 48].map((s) => png(iconSvg({ size: 64, pad: 0.06, radius: 0.22 }), s)),
+);
+await writeFile(out('public/favicon.ico'), await pngToIco(icoSizes));
+
+/* Social preview (1200×630). Uses the smoke texture when it exists. */
+const smokePath = out('src/assets/images/smoke.webp');
+const W = 1200;
+const H = 630;
+const logoW = 760;
+const logoScale = logoW / WORD_W;
+const og = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
+<defs><radialGradient id="glow" cx="70%" cy="110%" r="80%"><stop offset="0" stop-color="#5a070a" stop-opacity=".9"/><stop offset="1" stop-color="${NIGHT}" stop-opacity="0"/></radialGradient></defs>
+${existsSync(smokePath) ? '' : `<rect width="${W}" height="${H}" fill="${NIGHT}"/>`}
+<rect width="${W}" height="${H}" fill="url(#glow)"/>
+<g transform="translate(${(W - logoW) / 2} ${H / 2 - (WORD_H * logoScale) / 2 - 30}) scale(${logoScale.toFixed(4)})">
+${markSvg({ ink: '#FFFFFF', accent: RED, transform: `translate(0 ${(WORD_H - MARK_H * markScale) / 2}) scale(${markScale.toFixed(4)})` })}
+<path d="${red.d}" fill="#FFFFFF"/><path d="${beat.d}" fill="${RED}"/></g>
+<rect x="${(W - 220) / 2}" y="${H / 2 + 70}" width="220" height="3" fill="${RED}"/>
+</svg>`;
+let ogImage = sharp(Buffer.from(og));
+if (existsSync(smokePath)) {
+  const smoke = await sharp(smokePath)
+    .resize(W, H, { fit: 'cover' })
+    .modulate({ brightness: 0.55 })
+    .toBuffer();
+  ogImage = sharp(smoke).composite([{ input: Buffer.from(og) }]);
+}
+await writeFile(
+  out('public/og-image.jpg'),
+  await ogImage.jpeg({ quality: 86, mozjpeg: true }).toBuffer(),
+);
+
+await writeFile(
+  out('public/site.webmanifest'),
+  JSON.stringify(
+    {
+      name: 'RED BEAT · Train with purpose',
+      short_name: 'RED BEAT',
+      start_url: '/',
+      display: 'standalone',
+      background_color: NIGHT,
+      theme_color: NIGHT,
+      icons: [
+        { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+        { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+        { src: '/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      ],
+    },
+    null,
+    2,
+  ),
+);
+
+console.log(`Brand assets written (wordmark ${WORD_W}×${WORD_H}, PAPER ${PAPER}).`);
