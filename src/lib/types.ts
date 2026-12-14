@@ -16,7 +16,13 @@ export type BodyPart = (typeof BODY_PARTS)[number];
 export const DIFFICULTIES = ['beginner', 'intermediate', 'advanced'] as const;
 export type Difficulty = (typeof DIFFICULTIES)[number];
 
-export type ExerciseMedia = { kind: 'gif'; src: string } | { kind: 'frames'; frames: string[] };
+export type ExerciseMedia =
+  | { kind: 'gif'; src: string }
+  /** Start/finish photos; `gif` is the ExerciseDB animation of the same movement, if matched. */
+  | { kind: 'frames'; frames: string[]; gif?: string };
+
+/** Unwatermarked photos available (free-exercise-db), shown before ExerciseDB GIFs. */
+export const hasPhotos = (ex: { media: ExerciseMedia }) => ex.media.kind === 'frames';
 
 export interface Exercise {
   id: string;
@@ -43,6 +49,10 @@ export interface Catalogue {
   exercises: Exercise[];
   /** Why the fallback dataset is in use (no-key, quota, network…). */
   fallbackReason?: string;
+  /** Live catalogue merged with the open dataset: how many exercises show photos. */
+  photoCount?: number;
+  /** Old free-exercise-db id → merged ExerciseDB id, so earlier links keep working. */
+  aliases?: Record<string, string>;
 }
 
 export interface Video {

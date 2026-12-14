@@ -1,8 +1,9 @@
 import { m } from 'motion/react';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { AddToRoutine } from '@/components/exercise/AddToRoutine';
 import { BodyMap } from '@/components/exercise/BodyMap';
-import { ExerciseMedia } from '@/components/exercise/ExerciseMedia';
+import { ExerciseMedia, type MediaView } from '@/components/exercise/ExerciseMedia';
 import { ExerciseRail } from '@/components/exercise/ExerciseRail';
 import { SaveButton } from '@/components/exercise/SaveButton';
 import { VideoSection } from '@/components/exercise/VideoSection';
@@ -17,9 +18,54 @@ import type { MapMuscle } from '@/lib/bodyMapData';
 import { BODY_PART_INFO, TARGETS, secondaryToMap, targetLabel, titleCase } from '@/lib/muscles';
 import { complementary, isCompound, sameEquipment, sameTarget } from '@/lib/recommend';
 import type { Exercise } from '@/lib/types';
+import { cn } from '@/lib/cn';
 import { toast } from '@/stores/toast';
 
 const EASE = [0.16, 1, 0.3, 1] as const;
+
+const VIEWS: { value: MediaView; label: string; icon: string }[] = [
+  { value: 'photos', label: 'Photos', icon: 'icon-[ph--images-bold]' },
+  { value: 'animation', label: 'Animation', icon: 'icon-[ph--play-circle-bold]' },
+];
+
+/** Photos first; a Photos / Animation switch when the ExerciseDB GIF is available too. */
+function MediaPanel({ exercise: ex }: { exercise: Exercise }) {
+  const [view, setView] = useState<MediaView>('photos');
+  const both = ex.media.kind === 'frames' && !!ex.media.gif;
+  return (
+    <>
+      <ExerciseMedia media={ex.media} alt={`${ex.name} demonstration`} view={view} priority />
+      {both ? (
+        <div
+          role="radiogroup"
+          aria-label="Demo type"
+          className="absolute top-4 left-4 flex bg-black/75 p-1 font-mono text-[0.68rem] tracking-wide text-white uppercase backdrop-blur"
+        >
+          {VIEWS.map((v) => (
+            <button
+              key={v.value}
+              type="button"
+              role="radio"
+              aria-checked={view === v.value}
+              onClick={() => setView(v.value)}
+              className={cn(
+                'inline-flex items-center gap-1.5 px-2.5 py-1.5 transition-colors',
+                view === v.value ? 'bg-brand text-white' : 'text-white/70 hover:text-white',
+              )}
+            >
+              <span className={cn(v.icon, 'size-3.5')} aria-hidden />
+              {v.label}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <Tag tone="dark" className="absolute top-4 left-4">
+          {ex.media.kind === 'gif' ? 'Animated demo' : 'Start / finish'}
+        </Tag>
+      )}
+    </>
+  );
+}
 
 function DetailSkeleton() {
   return (
@@ -160,10 +206,7 @@ export default function ExerciseDetail() {
               transition={{ duration: 0.8, ease: EASE }}
               className="relative aspect-square overflow-hidden border border-line bg-white"
             >
-              <ExerciseMedia media={ex.media} alt={`${ex.name} demonstration`} priority />
-              <Tag tone="dark" className="absolute top-4 left-4">
-                {ex.media.kind === 'gif' ? 'Animated demo' : 'Start / finish'}
-              </Tag>
+              <MediaPanel key={ex.id} exercise={ex} />
               <SaveButton exercise={ex} className="absolute top-4 right-4" />
             </m.div>
 

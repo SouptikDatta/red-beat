@@ -15,6 +15,7 @@ import { BODY_PARTS, DIFFICULTIES, type BodyPart, type Difficulty } from '@/lib/
 
 const PAGE = 24;
 const SORTS: { value: SortKey; label: string }[] = [
+  { value: 'featured', label: 'Photos first' },
   { value: 'relevance', label: 'Best match' },
   { value: 'name', label: 'A → Z' },
   { value: 'difficulty', label: 'Easiest first' },
@@ -40,7 +41,7 @@ export default function Exercises() {
     ? sortParam!
     : q
       ? 'relevance'
-      : 'name';
+      : 'featured';
 
   // Search box: local state, debounced into the URL. Follows the URL on back/forward.
   const [text, setText] = useState(q);

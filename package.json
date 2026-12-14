@@ -13,7 +13,8 @@
     "format": "prettier --write .",
     "brand": "node scripts/build-brand.mjs",
     "smoke": "node scripts/generate-smoke.mjs 11",
-    "images": "node scripts/optimize-images.mjs"
+    "images": "node scripts/optimize-images.mjs",
+    "photos": "node scripts/build-photo-map.mjs"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.1",

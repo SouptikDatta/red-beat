@@ -19,19 +19,30 @@ tutorials, a workout planner and saved routines. Built with React 19, Vite, Type
 - **My workouts** (`/workouts`): saved exercises and editable routines (sets, reps, rest, ordering),
   stored on the device. No account is needed.
 - Light, dark and system themes; fully responsive from 360 px; skeleton loading everywhere; smooth
-  scrolling and reveal animations that respect *reduced motion*.
+  scrolling and reveal animations that respect _reduced motion_.
 
 ## Data sources and API quota
 
 The RapidAPI free plan allows **600 requests a month**, so the site is built to use very few:
 
-| What | Source | How it's cached |
-| --- | --- | --- |
+| What               | Source                                                                                                                       | How it's cached                                                                  |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | Exercise catalogue | [ExerciseDB](https://rapidapi.com/justin-WFnsXH_t6/api/exercisedb) via RapidAPI: **one** request returns all 1,324 exercises | Netlify CDN (shared by every visitor, 1 day) and the browser's IndexedDB (1 day) |
-| Video tutorials | [YouTube Search and Download](https://rapidapi.com/h0p3rwe/api/youtube-search-and-download) via RapidAPI | Netlify CDN and browser, 7 days per search |
+| Video tutorials    | [YouTube Search and Download](https://rapidapi.com/h0p3rwe/api/youtube-search-and-download) via RapidAPI                     | Netlify CDN and browser, 7 days per search                                       |
 
 All filtering, search and recommendations run in the browser, at no extra requests. In practice the site
 uses a few dozen requests a month.
+
+**Photos first, no watermark:** ExerciseDB GIFs carry a watermark, so the library merges in the
+public-domain [free-exercise-db](https://github.com/yuhonas/free-exercise-db) photos. The result is
+about 1,950 exercises: all 1,324 from ExerciseDB plus the open-dataset ones it doesn't have. 264
+ExerciseDB exercises are the same movement as an open-dataset entry
+([`src/data/photo-matches.json`](src/data/photo-matches.json)). They show the clean photos, and the
+detail page has a Photos / Animation switch to see the GIF. The default order lists photo exercises
+first, and the GIF is also used if a photo fails to load. To rebuild the matches after a dataset
+change, run `npm run photos`. It reads the dev server's cached catalogue, so it makes no RapidAPI
+request. The matching is deliberately strict, because a photo of the wrong exercise is worse than a
+watermark.
 
 **Automatic fallback:** if the key is missing, invalid or out of quota, the site switches to the
 public-domain [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (873 exercises with photos).
@@ -59,11 +70,11 @@ In development, API responses are cached on disk in `node_modules/.cache/redbeat
 
 ### Environment variables
 
-| Variable | Where | Purpose |
-| --- | --- | --- |
-| `RAPIDAPI_KEY` | `.env` locally; Netlify site settings in production | Server-side only, never sent to the browser. |
-| `VITE_DATA_SOURCE` | optional | Set to `free` to always use the open dataset (offline demos). |
-| `VITE_SITE_URL` | optional | Absolute site URL for social previews. Netlify's `URL` is used automatically. |
+| Variable           | Where                                               | Purpose                                                                       |
+| ------------------ | --------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `RAPIDAPI_KEY`     | `.env` locally; Netlify site settings in production | Server-side only, never sent to the browser.                                  |
+| `VITE_DATA_SOURCE` | optional                                            | Set to `free` to always use the open dataset (offline demos).                 |
+| `VITE_SITE_URL`    | optional                                            | Absolute site URL for social previews. Netlify's `URL` is used automatically. |
 
 Never commit `.env`. It is git-ignored.
 
@@ -77,16 +88,17 @@ Never commit `.env`. It is git-ignored.
 
 ## Scripts
 
-| Command | Does |
-| --- | --- |
-| `npm run dev` | Dev server with the local API proxy |
-| `npm run build` | Type-check and production build |
-| `npm run preview` | Serve the production build locally (API proxy included) |
-| `npm run lint` / `npm run typecheck` / `npm test` | ESLint, TypeScript, Vitest |
-| `npm run format` | Prettier (with Tailwind class sorting) |
-| `npm run brand` | Regenerate the logo, favicons, app icons and social image from `scripts/build-brand.mjs` |
-| `npm run smoke` | Regenerate the procedural red smoke texture used in the wordmarks |
-| `npm run images -- <folder>` | Re-run the photo pipeline (cut-outs, crops, WebP) on a folder of source photos |
+| Command                                           | Does                                                                                     |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `npm run dev`                                     | Dev server with the local API proxy                                                      |
+| `npm run build`                                   | Type-check and production build                                                          |
+| `npm run preview`                                 | Serve the production build locally (API proxy included)                                  |
+| `npm run lint` / `npm run typecheck` / `npm test` | ESLint, TypeScript, Vitest                                                               |
+| `npm run format`                                  | Prettier (with Tailwind class sorting)                                                   |
+| `npm run brand`                                   | Regenerate the logo, favicons, app icons and social image from `scripts/build-brand.mjs` |
+| `npm run smoke`                                   | Regenerate the procedural red smoke texture used in the wordmarks                        |
+| `npm run images -- <folder>`                      | Re-run the photo pipeline (cut-outs, crops, WebP) on a folder of source photos           |
+| `npm run photos`                                  | Rebuild the ExerciseDB → open-dataset photo matches (`--report` lists them)              |
 
 ## Customising for a client
 

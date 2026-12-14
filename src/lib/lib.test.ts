@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildIndex, filterExercises } from './catalogue';
 import { MAP_TO_TARGETS, TARGETS, secondaryToMap } from './muscles';
-import { displayName, normalizeExerciseDb, normalizeFreeDb } from './normalize';
+import { displayName, mergeCatalogues, normalizeExerciseDb, normalizeFreeDb } from './normalize';
 import { chooseSplit, generatePlan, type PlannerInput } from './planner';
 import { complementary, exerciseOfTheDay, muscleRecommendations, sameTarget } from './recommend';
 import { sanitizeQuery, slimVideos } from '../../server/rapidapi';
@@ -212,6 +212,48 @@ describe('catalogue index & search', () => {
       'Push · Pull · Legs',
     );
     expect(chooseSplit({ goal: 'mobility', level: 'advanced', days: 9 }).days).toHaveLength(6);
+  });
+});
+
+describe('photo merge', () => {
+  const base = {
+    bodyPart: 'waist' as const,
+    target: 'abs',
+    secondaryMuscles: [],
+    equipment: 'body weight',
+    instructions: [],
+    difficulty: 'beginner' as const,
+    category: 'strength',
+  };
+  const rapid: Exercise[] = [
+    { ...base, id: '0001', name: '3/4 Sit-Up', media: { kind: 'gif', src: 'g1' } },
+    { ...base, id: '0002', name: 'Air Bike', media: { kind: 'gif', src: 'g2' } },
+  ];
+  const free: Exercise[] = [
+    {
+      ...base,
+      id: '3_4_Sit-Up',
+      name: '3/4 Sit-Up',
+      media: { kind: 'frames', frames: ['a', 'b'] },
+      force: 'pull',
+    },
+    { ...base, id: 'Ab_Roller', name: 'Wall Sit', media: { kind: 'frames', frames: ['c', 'd'] } },
+  ];
+  const { exercises, aliases } = mergeCatalogues(rapid, free, { '0001': '3_4_Sit-Up' });
+
+  it('keeps every exercise once, matched pairs merged with the GIF as fallback', () => {
+    expect(exercises.map((e) => e.id)).toEqual(['0001', '0002', 'Ab_Roller']);
+    expect(exercises[0].media).toEqual({ kind: 'frames', frames: ['a', 'b'], gif: 'g1' });
+    expect(exercises[0].force).toBe('pull');
+    expect(exercises[1].media.kind).toBe('gif');
+    expect(aliases).toEqual({ '3_4_Sit-Up': '0001' });
+  });
+
+  it('lists photo exercises first by default, A → Z on request', () => {
+    const index = buildIndex({ source: 'exercisedb', fetchedAt: 0, exercises });
+    const ids = (sort?: 'name') => filterExercises(index, { sort }).map((e) => e.id);
+    expect(ids()).toEqual(['0001', 'Ab_Roller', '0002']);
+    expect(ids('name')).toEqual(['0001', '0002', 'Ab_Roller']);
   });
 });
 

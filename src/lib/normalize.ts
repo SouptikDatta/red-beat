@@ -128,3 +128,39 @@ export function normalizeFreeDb(raw: unknown, mediaBase: string): Exercise[] {
   }
   return out;
 }
+
+/* ------------------------------------------------------------------ */
+/* Merge: ExerciseDB catalogue + free-exercise-db photos               */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Every ExerciseDB exercise, plus every free-exercise-db exercise.
+ * Where `matches` (ExerciseDB id → free id, see scripts/build-photo-map.mjs) pairs the same
+ * movement, the two become one entry: ExerciseDB's details with the unwatermarked photos,
+ * keeping the GIF as the animation/fallback.
+ */
+export function mergeCatalogues(
+  rapid: Exercise[],
+  free: Exercise[],
+  matches: Record<string, string>,
+): { exercises: Exercise[]; aliases: Record<string, string> } {
+  const freeById = new Map(free.map((ex) => [ex.id, ex]));
+  const rapidIds = new Set(rapid.map((ex) => ex.id));
+  const used = new Set<string>();
+  const aliases: Record<string, string> = {};
+
+  const exercises = rapid.map((ex): Exercise => {
+    const photo = freeById.get(matches[ex.id] ?? '');
+    if (!photo || photo.media.kind !== 'frames' || ex.media.kind !== 'gif') return ex;
+    used.add(photo.id);
+    aliases[photo.id] ??= ex.id;
+    return {
+      ...ex,
+      media: { kind: 'frames', frames: photo.media.frames, gif: ex.media.src },
+      mechanic: ex.mechanic ?? photo.mechanic,
+      force: ex.force ?? photo.force,
+    };
+  });
+  for (const ex of free) if (!used.has(ex.id) && !rapidIds.has(ex.id)) exercises.push(ex);
+  return { exercises, aliases };
+}

@@ -6,7 +6,7 @@ import type { Catalogue } from '@/lib/types';
 const HOUR = 60 * 60 * 1000;
 
 export const catalogueQuery = {
-  queryKey: ['catalogue', 'v2'] as const,
+  queryKey: ['catalogue', 'v3'] as const,
   queryFn: fetchCatalogue,
   // Live data stays fresh for a day; the fallback is retried sooner in case the API recovers.
   staleTime: (q: { state: { data?: Catalogue } }) =>
@@ -24,7 +24,9 @@ export function useCatalogue() {
 
 export function useExercise(id: string | undefined) {
   const q = useCatalogue();
-  const exercise = id ? q.data?.byId.get(id) : undefined;
+  const exercise = id
+    ? (q.data?.byId.get(id) ?? q.data?.byId.get(q.data.aliases?.[id] ?? ''))
+    : undefined;
   return { ...q, index: q.data, exercise };
 }
 

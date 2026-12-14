@@ -17,12 +17,15 @@ export function DataSourceBadge({ className }: { className?: string }) {
     : isError
       ? 'Data unavailable'
       : live
-        ? `Live · ExerciseDB · ${formatNumber(data.exercises.length)} exercises`
+        ? `Live · ExerciseDB${data.photoCount ? ' + open photos' : ''} · ${formatNumber(data.exercises.length)} exercises`
         : `Open dataset · ${formatNumber(data?.exercises.length ?? 0)} exercises`;
-  const title =
-    data && !live
-      ? `Using free-exercise-db (${REASONS[data.fallbackReason ?? ''] ?? 'API unavailable'})`
-      : undefined;
+  const title = !data
+    ? undefined
+    : live
+      ? data.photoCount
+        ? `${formatNumber(data.photoCount)} with unwatermarked photos (free-exercise-db), the rest with ExerciseDB animations`
+        : undefined
+      : `Using free-exercise-db (${REASONS[data.fallbackReason ?? ''] ?? 'API unavailable'})`;
   return (
     <span
       title={title}

@@ -1,5 +1,17 @@
 import { TARGETS } from './muscles';
-import { BODY_PARTS, type BodyPart, type Catalogue, type Difficulty, type Exercise } from './types';
+import {
+  BODY_PARTS,
+  hasPhotos,
+  type BodyPart,
+  type Catalogue,
+  type Difficulty,
+  type Exercise,
+} from './types';
+
+/** Photo exercises (no watermark) before GIF-only ones, then A → Z. */
+const featured = (a: Exercise, b: Exercise) =>
+  Number(hasPhotos(b)) - Number(hasPhotos(a)) || a.name.localeCompare(b.name);
+const byName = (a: Exercise, b: Exercise) => a.name.localeCompare(b.name);
 
 export interface Facet<T extends string = string> {
   value: T;
@@ -37,7 +49,7 @@ export function buildIndex(catalogue: Catalogue): CatalogueIndex {
   const byEquipment = new Map<string, Exercise[]>();
   const haystack = new Map<string, string>();
 
-  const exercises = [...catalogue.exercises].sort((a, b) => a.name.localeCompare(b.name));
+  const exercises = [...catalogue.exercises].sort(featured);
   for (const ex of exercises) {
     byId.set(ex.id, ex);
     push(byBodyPart, ex.bodyPart, ex);
@@ -79,7 +91,7 @@ export function buildIndex(catalogue: Catalogue): CatalogueIndex {
 /* Filtering & search                                                  */
 /* ------------------------------------------------------------------ */
 
-export type SortKey = 'relevance' | 'name' | 'difficulty';
+export type SortKey = 'featured' | 'relevance' | 'name' | 'difficulty';
 
 export interface ExerciseFilters {
   q?: string;
@@ -131,17 +143,16 @@ export function filterExercises(index: CatalogueIndex, f: ExerciseFilters): Exer
       scored.push({ ex, s: score(ex, text, tokens, phrase) });
     }
     if (!f.sort || f.sort === 'relevance') {
-      return scored
-        .sort((a, b) => b.s - a.s || a.ex.name.localeCompare(b.ex.name))
-        .map((x) => x.ex);
+      return scored.sort((a, b) => b.s - a.s || featured(a.ex, b.ex)).map((x) => x.ex);
     }
     list = scored.map((x) => x.ex);
   }
 
   if (f.sort === 'difficulty') {
     return [...list].sort(
-      (a, b) => DIFF_RANK[a.difficulty] - DIFF_RANK[b.difficulty] || a.name.localeCompare(b.name),
+      (a, b) => DIFF_RANK[a.difficulty] - DIFF_RANK[b.difficulty] || featured(a, b),
     );
   }
-  return list; // already alphabetical
+  if (f.sort === 'name') return [...list].sort(byName);
+  return list; // index order: photos first, then A → Z
 }
