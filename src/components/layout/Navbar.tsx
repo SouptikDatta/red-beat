@@ -1,5 +1,5 @@
 import { AnimatePresence, m, useMotionValueEvent, useScroll } from 'motion/react';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Link, NavLink } from 'react-router';
 import { Logo } from '@/components/brand/Logo';
 import { site } from '@/config/site';
@@ -16,7 +16,11 @@ export function Navbar() {
   const { scrollY } = useScroll();
   const [hidden, setHidden] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
+  // Where the burger sits, so the menu reveal grows out of it (null = closed).
+  const [menuFrom, setMenuFrom] = useState<{ x: number; y: number } | null>(null);
+  const menuOpen = menuFrom !== null;
+  // Stable so MobileMenu's effect (scroll lock, focus) doesn't re-run on every Navbar render.
+  const closeMenu = useCallback(() => setMenuFrom(null), []);
   const saved = useWorkouts((s) => s.favorites.length);
 
   useMotionValueEvent(scrollY, 'change', (y) => {
@@ -98,7 +102,10 @@ export function Navbar() {
             <ThemeToggle className="ml-1 xl:hidden" />
             <button
               type="button"
-              onClick={() => setMenuOpen(true)}
+              onClick={(e) => {
+                const r = e.currentTarget.getBoundingClientRect();
+                setMenuFrom({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+              }}
               aria-label="Open menu"
               aria-expanded={menuOpen}
               className="grid size-10 place-items-center rounded-full bg-white text-night transition-transform active:scale-95 lg:hidden"
@@ -123,7 +130,7 @@ export function Navbar() {
       </m.header>
 
       <AnimatePresence>
-        {menuOpen && <MobileMenu onClose={() => setMenuOpen(false)} />}
+        {menuFrom && <MobileMenu from={menuFrom} onClose={closeMenu} />}
       </AnimatePresence>
     </>
   );

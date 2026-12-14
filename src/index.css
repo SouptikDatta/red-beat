@@ -253,6 +253,26 @@
   transition: none !important;
 }
 
+/* Theme flip: the new theme grows out of the toggle (see stores/theme.ts). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-new(root) {
+  z-index: 1;
+}
+
+/* Fallback for browsers without View Transitions: a gentle colour fade. */
+.theme-fading,
+.theme-fading *,
+.theme-fading *::before,
+.theme-fading *::after {
+  transition-property: background-color, border-color, color, fill, stroke, box-shadow !important;
+  transition-duration: 400ms !important;
+  transition-timing-function: ease !important;
+}
+
 @keyframes frame-swap {
   0%,
   49.9% {

@@ -8,7 +8,14 @@ import { cn } from '@/lib/cn';
 import { NAV_LINKS } from './nav';
 import { ThemePicker } from './ThemeToggle';
 
-export function MobileMenu({ onClose }: { onClose: () => void }) {
+export function MobileMenu({
+  from,
+  onClose,
+}: {
+  from: { x: number; y: number };
+  onClose: () => void;
+}) {
+  const at = `at ${from.x}px ${from.y}px`;
   const lenis = useLenis();
   const closeRef = useRef<HTMLButtonElement>(null);
 
@@ -28,11 +35,13 @@ export function MobileMenu({ onClose }: { onClose: () => void }) {
       role="dialog"
       aria-modal="true"
       aria-label="Menu"
-      className="theme-dark fixed inset-0 z-[60] flex flex-col overflow-y-auto bg-night/97 backdrop-blur-xl"
-      initial={{ clipPath: 'circle(0% at 92% 4%)' }}
-      animate={{ clipPath: 'circle(150% at 92% 4%)' }}
-      exit={{ clipPath: 'circle(0% at 92% 4%)' }}
-      transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+      // Solid background, no backdrop-filter: blurring the page under a clip-path
+      // that changes every frame is what made the menu flicker on phones.
+      className="theme-dark fixed inset-0 z-[60] flex transform-gpu flex-col overflow-y-auto overscroll-contain bg-night will-change-[clip-path]"
+      initial={{ clipPath: `circle(0px ${at})` }}
+      animate={{ clipPath: `circle(150vmax ${at})` }}
+      exit={{ clipPath: `circle(0px ${at})`, transition: { duration: 0.4, ease: [0.7, 0, 0.84, 0] } }}
+      transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
       data-lenis-prevent
     >
       <div className="container-x flex h-20 items-center justify-between pt-3">

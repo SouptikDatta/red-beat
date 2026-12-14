@@ -1,41 +1,42 @@
-import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
-import { useTheme, type ThemeChoice } from '@/stores/theme';
+import { originOf, useTheme, type ThemeChoice } from '@/stores/theme';
 
-const LABEL: Record<ThemeChoice, string> = { dark: 'Dark', light: 'Light', system: 'System' };
+const LABEL: Record<ThemeChoice, string> = { dark: 'Dark', light: 'Light' };
 
-/** Cycles dark → light → system. */
+/** Flips between dark and light. */
 export function ThemeToggle({ className }: { className?: string }) {
   const theme = useTheme((s) => s.theme);
-  const cycle = useTheme((s) => s.cycle);
+  const toggle = useTheme((s) => s.toggle);
+  const next = theme === 'dark' ? 'light' : 'dark';
   return (
     <button
       type="button"
-      onClick={cycle}
-      aria-label={`Theme: ${LABEL[theme]}. Click to change.`}
-      title={`Theme: ${LABEL[theme]}`}
+      onClick={(e) => toggle(originOf(e.currentTarget))}
+      aria-label={`Switch to ${next} theme`}
+      title={`Switch to ${next} theme`}
       className={cn(
         'relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-full transition-colors duration-200 hover:bg-white/10',
         className,
       )}
     >
       <span key={theme} className="grid animate-fade-in place-items-center">
-        {theme === 'dark' && <span className="icon-[ph--moon-stars-bold] size-[1.15rem]" />}
-        {theme === 'light' && <span className="icon-[ph--sun-bold] size-[1.15rem]" />}
-        {theme === 'system' && <span className="icon-[ph--circle-half-bold] size-[1.15rem]" />}
+        {theme === 'dark' ? (
+          <span className="icon-[ph--moon-stars-bold] size-[1.15rem]" />
+        ) : (
+          <span className="icon-[ph--sun-bold] size-[1.15rem]" />
+        )}
       </span>
     </button>
   );
 }
 
-/** Explicit three-way picker (mobile menu / footer). */
+/** Explicit light / dark picker (mobile menu / footer). */
 export function ThemePicker({ className }: { className?: string }) {
   const theme = useTheme((s) => s.theme);
   const setTheme = useTheme((s) => s.setTheme);
-  const options: { value: ThemeChoice; icon: ReactNode }[] = [
-    { value: 'light', icon: <span className="icon-[ph--sun-bold] size-4" /> },
-    { value: 'dark', icon: <span className="icon-[ph--moon-stars-bold] size-4" /> },
-    { value: 'system', icon: <span className="icon-[ph--circle-half-bold] size-4" /> },
+  const options: { value: ThemeChoice; icon: string }[] = [
+    { value: 'light', icon: 'icon-[ph--sun-bold]' },
+    { value: 'dark', icon: 'icon-[ph--moon-stars-bold]' },
   ];
   return (
     <div
@@ -49,13 +50,13 @@ export function ThemePicker({ className }: { className?: string }) {
           type="button"
           role="radio"
           aria-checked={theme === o.value}
-          onClick={() => setTheme(o.value)}
+          onClick={(e) => setTheme(o.value, originOf(e.currentTarget))}
           className={cn(
-            'flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors',
+            'flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors duration-300',
             theme === o.value ? 'bg-white text-night' : 'text-white/70 hover:text-white',
           )}
         >
-          {o.icon}
+          <span className={cn(o.icon, 'size-4')} />
           {LABEL[o.value]}
         </button>
       ))}
