@@ -45,6 +45,8 @@ Functions (or the Vite dev server locally) add the key.
 Requires **Node.js 22+**.
 
 ```bash
+git clone https://github.com/SouptikDatta/golds-gym.git
+cd golds-gym
 npm install
 cp .env.example .env   # then paste your RapidAPI key into RAPIDAPI_KEY
 npm run dev            # http://localhost:5173
@@ -108,6 +110,11 @@ src/
   pages/             Route components (lazy-loaded)
   stores/            Theme, toasts, saved workouts (Zustand, persisted)
 ```
+
+## Contributing
+
+Contributions are welcome. If you have ideas for new features, improvements or bug fixes, please open an
+issue or submit a pull request. Run `npm run lint`, `npm run typecheck` and `npm test` before opening one.
 
 ## Credits
 
